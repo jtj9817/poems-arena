@@ -31,11 +31,52 @@ if (typeof envVersion === 'string' && /^\d+\.\d+$/.test(envVersion)) {
 const app = new Hono();
 const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 
+// Basic in-memory rate limiting setup
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
+const MAX_REQUESTS_PER_WINDOW = 100;
+
+// Cleanup interval to prevent memory leaks
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, record] of rateLimitMap.entries()) {
+    if (now > record.resetTime) {
+      rateLimitMap.delete(ip);
+    }
+  }
+}, RATE_LIMIT_WINDOW_MS).unref?.();
+
 app.use('*', logger());
 app.use('*', secureHeaders());
 app.use('*', async (c, next) => {
   // Keep this policy limited to broadly supported directives.
   c.header('Permissions-Policy', PERMISSIONS_POLICY);
+
+  // Rate limiting middleware
+  const forwardedFor = c.req.header('x-forwarded-for');
+  const ip = forwardedFor
+    ? forwardedFor.split(',')[0].trim()
+    : (c.req.header('x-real-ip') ?? 'unknown');
+
+  if (ip !== 'unknown') {
+    const now = Date.now();
+    let record = rateLimitMap.get(ip);
+
+    if (!record || now > record.resetTime) {
+      record = { count: 0, resetTime: now + RATE_LIMIT_WINDOW_MS };
+      rateLimitMap.set(ip, record);
+    }
+
+    record.count++;
+
+    if (record.count > MAX_REQUESTS_PER_WINDOW) {
+      return c.json(
+        { error: 'Too many requests, please try again later.', code: 'RATE_LIMIT_EXCEEDED' },
+        429,
+      );
+    }
+  }
+
   await next();
 });
 app.use(
