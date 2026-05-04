@@ -8,8 +8,8 @@ import { duels, globalStatistics, poems, topicStatistics, topics, votes } from '
 const MAX_READING_TIME_MS = 10 * 60 * 1000; // 10 minutes
 
 const voteSchema = z.object({
-  duelId: z.string().min(1),
-  selectedPoemId: z.string().min(1),
+  duelId: z.string().min(1).max(100),
+  selectedPoemId: z.string().min(1).max(100),
   readingTimeMs: z.number().int().positive(),
 });
 
