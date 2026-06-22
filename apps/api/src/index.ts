@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { csrf } from 'hono/csrf';
 import { logger } from 'hono/logger';
 import { secureHeaders } from 'hono/secure-headers';
 import { db } from './db/client';
@@ -48,6 +49,17 @@ setInterval(() => {
 
 app.use('*', logger());
 app.use('*', secureHeaders());
+
+app.use(
+  '*',
+  csrf({
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:3001',
+      ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+    ],
+  }),
+);
 app.use('*', async (c, next) => {
   // Keep this policy limited to broadly supported directives.
   c.header('Permissions-Policy', PERMISSIONS_POLICY);
