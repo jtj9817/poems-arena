@@ -1,4 +1,4 @@
-## 2026-04-06 - [Added Rate Limiter]
-**Vulnerability:** Missing rate limiting on sensitive API endpoints.
-**Learning:** Found that the main API routing was lacking a fundamental rate limit defense which could expose it to DoS or brute force.
-**Prevention:** Added a basic in-memory rate limiting middleware in the API entry point `apps/api/src/index.ts` to limit requests to 100 per minute per IP.
+## 2026-06-29 - [OOM DoS via Unbounded Rate Limiter Map]
+**Vulnerability:** The basic in-memory rate limiter in `apps/api/src/index.ts` stored client records in a `Map` without imposing a maximum size limit. Attackers could exhaust server memory by continually sending requests with random/spoofed `x-forwarded-for` IPs.
+**Learning:** In-memory maps used for rate-limiting or caching must be strictly bounded in size to prevent Out-Of-Memory (OOM) Denial of Service (DoS) attacks, particularly when the key is derived from user input (like IP addresses or headers).
+**Prevention:** Always implement an eviction policy (e.g., FIFO or LRU) when storing user-derived keys in memory. If a map exceeds a safe threshold, remove the oldest entries before adding new ones.
