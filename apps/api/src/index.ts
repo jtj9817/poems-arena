@@ -64,6 +64,12 @@ app.use('*', async (c, next) => {
 
     if (!record || now > record.resetTime) {
       record = { count: 0, resetTime: now + RATE_LIMIT_WINDOW_MS };
+      if (rateLimitMap.size >= 10000) {
+        const oldestKey = rateLimitMap.keys().next().value;
+        if (oldestKey !== undefined) {
+          rateLimitMap.delete(oldestKey);
+        }
+      }
       rateLimitMap.set(ip, record);
     }
 
