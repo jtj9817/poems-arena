@@ -53,10 +53,14 @@ app.use('*', async (c, next) => {
   c.header('Permissions-Policy', PERMISSIONS_POLICY);
 
   // Rate limiting middleware
+  // We prioritize x-real-ip if set by a trusted proxy.
+  // Otherwise, we take the *last* IP in x-forwarded-for, which is typically
+  // the one appended by the immediate reverse proxy, preventing client spoofing.
   const forwardedFor = c.req.header('x-forwarded-for');
-  const ip = forwardedFor
-    ? forwardedFor.split(',')[0].trim()
-    : (c.req.header('x-real-ip') ?? 'unknown');
+  const ip =
+    c.req.header('x-real-ip') ||
+    (forwardedFor ? forwardedFor.split(',').pop()?.trim() : 'unknown') ||
+    'unknown';
 
   if (ip !== 'unknown') {
     const now = Date.now();
